@@ -89,15 +89,10 @@ class HomeActivity : Activity() {
             verticalSpacing = 18
             stretchMode = GridView.STRETCH_COLUMN_WIDTH
             adapter = AppAdapter(apps)
+            isFocusable = true
+            isFocusableInTouchMode = true
             onItemClickListener = android.widget.AdapterView.OnItemClickListener { _, _, position, _ ->
-                val chosen = apps[position]
-                prefs.edit().putString(selectedKey, chosen.packageName).apply()
-                if (launchPackage(chosen.packageName)) {
-                    finish()
-                } else {
-                    prefs.edit().remove(selectedKey).apply()
-                    Toast.makeText(this@HomeActivity, "Could not open ${chosen.label}", Toast.LENGTH_LONG).show()
-                }
+                selectApp(apps[position])
             }
         }
         layout.addView(title)
@@ -106,6 +101,16 @@ class HomeActivity : Activity() {
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
         ))
         setContentView(layout)
+    }
+
+    private fun selectApp(chosen: AppEntry) {
+        // Persist only after a successful launch so a failed choice cannot trap the HOME launcher.
+        if (launchPackage(chosen.packageName)) {
+            prefs.edit().putString(selectedKey, chosen.packageName).apply()
+            finish()
+        } else {
+            Toast.makeText(this, "Could not open ${chosen.label}", Toast.LENGTH_LONG).show()
+        }
     }
 
     private inner class AppAdapter(private val items: List<AppEntry>) : BaseAdapter() {
@@ -120,19 +125,26 @@ class HomeActivity : Activity() {
                 gravity = Gravity.CENTER
                 setPadding(10, 12, 10, 12)
                 isFocusable = true
-                isFocusableInTouchMode = true
+                isFocusableInTouchMode = false
+                isClickable = true
                 background = android.graphics.drawable.GradientDrawable().apply {
                     setColor(Color.rgb(38, 45, 58))
                     cornerRadius = 14f
                 }
             }
             cell.removeAllViews()
+            // Make the whole card respond to both touchscreen taps and the TV remote's OK/ENTER key.
+            cell.setOnClickListener { selectApp(item) }
             val icon = ImageView(this@HomeActivity).apply {
+                isFocusable = false
+                isClickable = false
                 setImageDrawable(item.icon)
                 scaleType = ImageView.ScaleType.FIT_CENTER
             }
             cell.addView(icon, LinearLayout.LayoutParams(76, 76))
             val label = TextView(this@HomeActivity).apply {
+                isFocusable = false
+                isClickable = false
                 text = item.label
                 textSize = 14f
                 setTextColor(Color.WHITE)
