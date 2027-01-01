@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.KeyEvent
 import android.widget.BaseAdapter
 import android.widget.GridView
 import android.widget.ImageView
@@ -16,6 +17,7 @@ import android.widget.TextView
 import android.widget.Toast
 
 class HomeActivity : Activity() {
+    private lateinit var appGrid: GridView
     private val prefs by lazy { getSharedPreferences("launcher", MODE_PRIVATE) }
     private val selectedKey = "selected_package"
 
@@ -31,6 +33,26 @@ class HomeActivity : Activity() {
             prefs.edit().remove(selectedKey).apply()
         }
         showFirstRunPicker()
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_UP &&
+            (event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER ||
+             event.keyCode == KeyEvent.KEYCODE_ENTER ||
+             event.keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER) &&
+            ::appGrid.isInitialized && appGrid.hasFocus()
+        ) {
+            val position = appGrid.selectedItemPosition
+            if (position >= 0 && position < appGrid.count) {
+                appGrid.performItemClick(
+                    appGrid.getChildAt(position),
+                    position,
+                    appGrid.adapter.getItemId(position)
+                )
+                return true
+            }
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     private fun launchPackage(packageName: String): Boolean {
@@ -83,7 +105,7 @@ class HomeActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(0, 0, 0, 22)
         }
-        val grid = GridView(this).apply {
+        appGrid = GridView(this).apply {
             numColumns = 4
             horizontalSpacing = 18
             verticalSpacing = 18
@@ -91,13 +113,14 @@ class HomeActivity : Activity() {
             adapter = AppAdapter(apps)
             isFocusable = true
             isFocusableInTouchMode = true
+            descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
             onItemClickListener = android.widget.AdapterView.OnItemClickListener { _, _, position, _ ->
                 selectApp(apps[position])
             }
         }
         layout.addView(title)
         layout.addView(subtitle)
-        layout.addView(grid, LinearLayout.LayoutParams(
+        layout.addView(appGrid, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
         ))
         setContentView(layout)
@@ -124,17 +147,15 @@ class HomeActivity : Activity() {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
                 setPadding(10, 12, 10, 12)
-                isFocusable = true
+                isFocusable = false
                 isFocusableInTouchMode = false
-                isClickable = true
+                isClickable = false
                 background = android.graphics.drawable.GradientDrawable().apply {
                     setColor(Color.rgb(38, 45, 58))
                     cornerRadius = 14f
                 }
             }
             cell.removeAllViews()
-            // Make the whole card respond to both touchscreen taps and the TV remote's OK/ENTER key.
-            cell.setOnClickListener { selectApp(item) }
             val icon = ImageView(this@HomeActivity).apply {
                 isFocusable = false
                 isClickable = false
